@@ -2,11 +2,11 @@
 	"import" : {
 		"name_prefix" : "-good",
 		"image_size" : [256, 256],
-		"image_dir" : "/home/tomas/repos/FA2IR/orgdata/Ericsson_DUT1/DUT1-good/",
-		"save_dir" : "out/"
+		"image_dir" : "/home/tomas/repos/FA2IR_dev/orgdata/Ericsson_DUT1/DUT1-good/",
+		"save_dir" : "out/rust"
 	},
 	"ssim" : {
-		"threshold" : 0.6,
+		"threshold" : 0.4,
 		"quantile" : 0.01,
 		"epsilon" : 20,
 		"min_neighbors" : 20
