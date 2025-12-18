@@ -1,0 +1,14 @@
+{
+  "import": {
+    "name_prefix": "my_run_",
+    "image_size": [256, 256],
+    "image_dir": "./images/",
+    "save_dir": "./output/"
+  },
+  "ssim": {
+    "threshold": 0.15,
+    "quantile": 0.01,
+    "epsilon": 3.0,
+    "min_neighbors": 5
+  }
+}
