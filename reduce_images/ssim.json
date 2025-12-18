@@ -1,0 +1,14 @@
+{
+	"import" : {
+		"name_prefix" : "-good",
+		"image_size" : [256, 256],
+		"image_dir" : "/home/tomas/repos/FA2IR/orgdata/Ericsson_DUT1/DUT1-good/",
+		"save_dir" : "out/"
+	},
+	"ssim" : {
+		"threshold" : 0.6,
+		"quantile" : 0.01,
+		"epsilon" : 20,
+		"min_neighbors" : 20
+	}
+}
