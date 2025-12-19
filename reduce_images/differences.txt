@@ -1,0 +1,20 @@
+• Troliga orsaker till olikheter:
+
+  - SSIM-kartan beskärs inte i Rust. Julia gör ett crop av kanten i ssim_map (se crop=true och r =
+    fld(size(1.5,1),2)), så kvantilen tas på en mindre bild. Rust behåller hela bilden → annan kvantil → andra
+    val.
+  - Kantbehandling i konvolutionen. Rust klampar (repeterar yttersta pixeln). Julia/imfilter använder normalt
+    reflektion (eller annan padding) vilket ger små skillnader i μ/σ.
+  - Resize-filter. Julia: imresize (Makie/Images, ofta Lanczos/bspline). Rust: Triangle. Det ändrar pixelvärden
+    före SSIM.
+  - Färgrymd/linjärisering. Julia kör Gray.(load(...)) (Images.jl med FileIO, ofta lineariserat). Rust: to_luma8()
+    i image-craten (sRGB → luma, ej linjäriserat). Det kan ge märkbara skillnader i luminansvärden.
+  - Normalisering och konstantfaktorer. Jag matchade C1/C2 och data_range=1.0, men kernelns exakta värden och
+    sigma kan skilja lite.
+
+  Om du vill få dem att matcha bättre kan jag:
+
+  1. Lägga in samma crop-logik som Julia använder.
+  2. Byta padding från clamp till reflektion.
+  3. Byta resize-filter till något mer likt Julia (t.ex. CatmullRom/Lanczos).
+  4. Göra sRGB→linjär konvertering innan gråskala.

@@ -3,7 +3,7 @@
 		"name_prefix" : "-good",
 		"image_size" : [256, 256],
 		"image_dir" : "/home/tomas/repos/FA2IR_dev/orgdata/Ericsson_DUT1/DUT1-good/",
-		"save_dir" : "out/rust"
+		"save_dir" : "out/julia/"
 	},
 	"ssim" : {
 		"threshold" : 0.4,
