@@ -1,0 +1,11 @@
+
+{
+	"image_dir" : "/home/tomas/repos/FA2IR_dev/orgdata/Ericsson_DUT1/DUT1-good/",
+	"image_size" : 256,
+	"r" : 20,
+	"db" : {
+		"eps" : 0.2,
+		"minpts" : 8,
+		"window" : 20
+	}
+}
