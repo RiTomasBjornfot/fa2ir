@@ -1,15 +1,18 @@
-#=
-using Images, ImageFiltering, LinearAlgebra, Statistics, JSON
-using GLMakie
+module TDBSCAN
+
+using Images, ImageFiltering, LinearAlgebra, Statistics
 using ProgressMeter
+
+export load_images, gradmag_sobel, im2mat, svd_projection, temporal_dbscan
+
 """
-        load_images(
+    load_images(sx::AbstractDict)
 
 Läs in .jpg-bilder, konvertera till gråskala och skala om till kvadratiskt format.
 
 Input:
-  - dir::AbstractString : katalog med .jpg-filer
-  - sz::Int             : målstorlek (sz×sz) i pixlar
+  - sx["image_dir"]::AbstractString : katalog med .jpg-filer
+  - sx["image_size"]::Int           : målstorlek (sz×sz) i pixlar
 
 Output:
   - X::Vector{Matrix{Float32}} : N bilder som Float32-matriser
@@ -19,7 +22,7 @@ Not:
   - Visar förloppsindikator via ProgressMeter.
 """
 function load_images(sx::Dict)
-    dir = sx["dir"]
+    dir = sx["image_dir"]
     sz = sx["image_size"]
     fps = sort(filter(fp -> endswith(lowercase(fp), ".jpg"), readdir(dir, join=true)))
     X = Vector{Matrix{Float32}}(undef, length(fps))
@@ -48,7 +51,7 @@ Not:
   - Använder separerbara Sobel-kärnor från ImageFiltering.
 """
 function gradmag_sobel(img::AbstractMatrix{<:Real})
-    # Gör bilden lite suddig 
+    # Mjukar upp bilden för att dämpa högfrekvent brus
     g = Kernel.gaussian((1.5, 1.5), (11, 11))
     img = imfilter(img, g)
 
@@ -89,13 +92,13 @@ Projicerar data till de första komponenterna från SVD.
 
 Input:
   - A::AbstractMatrix{<:Real} : N×p datamatris
-  - sx::AbstractDict          : konfig, läser `n_components`
+  - sx::AbstractDict          : konfig, läser `r`
 
 Output:
   - Y::AbstractMatrix{<:Real} : N×r projektion i komponentrummet
 
 Not:
-  - r = sx["n_components"].
+  - r = sx["r"].
 """
 function svd_projection(A, sx)
     F = svd(A)
@@ -110,8 +113,10 @@ end
 Temporal DBSCAN utan externa ML-paket.
 
 Input:
-  - Y::AbstractMatrix{<:Real}  (N×d) inbäddningar (en rad per snitt i z-ordning)
-Parametrar:
+  - Y::AbstractMatrix{<:Real}  : (N×d) inbäddningar (en rad per snitt i z-ordning)
+  - sx::AbstractDict           : konfig, läser `sx["db"]`
+
+Parametrar (sx["db"]):
   - eps::Real      : radie för eps-grannskap (i inbäddningsrummet)
   - minpts::Int    : minsta antal punkter i eps-grannskapet för att vara kärnpunkt
   - window::Int    : tidsfönsterstorlek (sök endast j inom [i-window, i+window])
@@ -123,25 +128,23 @@ Not:
   - Grannskapet inkluderar punkten själv (standard i DBSCAN).
 """
 function temporal_dbscan(Y::AbstractMatrix{<:Real}, sx::Dict)
+    N, d = size(Y)
     window = sx["db"]["window"]
     eps = sx["db"]["eps"]
     minpts = sx["db"]["minpts"]
-    N, d = size(Y)
     @assert N > 0 "Y must have at least one row"
     @assert window ≥ 0 "window must be ≥ 0"
     @assert eps > 0 "eps must be > 0"
     @assert minpts ≥ 1 "minpts must be ≥ 1"
 
-    # Statuskoder
-    #const UNVISITED = 0
-    #const NOISE = -1
+    # Statuskoder för etiketteringen
     UNVISITED = 0
     NOISE = -1
 
     labels = fill(UNVISITED, N)
     visited = falses(N)
 
-    eps2 = float(eps)^2  # använd kvadrerat avstånd (snabbare, stabilt)
+    eps2 = float(eps)^2  # använd kvadrerat avstånd för bättre prestanda
     cluster_id = 0
 
     # Inline-distans: ||Y[i,:] - Y[j,:]||^2
@@ -234,41 +237,27 @@ function temporal_dbscan(Y::AbstractMatrix{<:Real}, sx::Dict)
 
     return labels
 end
-=#
-using JSON
-include("tdbscan.jl") # läser in TDBSCAN
 
-# ===========
-#   HUVUDDEL
-# ===========
-sx = JSON.parsefile("svd_stscan.json")
-println("\n⚙️ Inställningar: ")
-[println("\t", x[1], " => ", x[2]) for x in sx]
+"""
+    temporal_dbscan_eps(Y, sx, rng)
 
-# Steg 1: läs in och skala ner
-println("\n📥 Läser in bilder från: ", sx["image_dir"])
-X = TDBSCAN.load_images(sx)
+Kör temporal DBSCAN för flera eps-värden.
 
-# Steg 2: gradientmagnitud
-println("\n🧭 Tar ut styrkan på gradienterna i bilderna...")
-Z = TDBSCAN.gradmag_sobel.(X)
+Input:
+  - Y::AbstractMatrix{<:Real} : (N×d) inbäddningar
+  - sx::AbstractDict          : konfig, skriver `sx["db"]["eps"]`
+  - rng                       : iteration av eps-värden
 
-# Steg 3: vektorisera till A och kolumncentrera
-println("\n🧮 Vektoriserar en bildsekvens till en matris och centrerar...")
-A = TDBSCAN.im2mat(Z)
-
-# Steg 4: SVD + projektion
-println("\n🧱 Projicerar data till de \"r\" första egenvektorerna.")
-Y = TDBSCAN.svd_projection(A, sx)
-
-# Steg 5: Temporal DBSCAN
-println("\n🫧 Temporal DBSCAN...")
-labels = TDBSCAN.temporal_dbscan(Y, sx)
-
-#
-println("\nid\tcount")
-for id ∈ sort(unique(labels))
-    n =  findall(x -> x == id, labels) |> length
-    println(id, "\t", n)    
+Output:
+  - L::Vector{Any} : lista med label-vektorer för varje eps
+"""
+function temporal_dbscan_eps(Y, sx, rng)
+    L= []
+    for r ∈ rng
+        sx["db"]["eps"] = r
+        labels = temporal_dbscan(Y, sx)
+        push!(L, labels)
+    end
+    L
 end
-scatterlines(labels)
+end
